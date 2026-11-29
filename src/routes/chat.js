@@ -5,7 +5,7 @@
 // Request: {
 //   messages: [{ role: "user" | "bot", text, meals? }],   (the last one is the user's new message)
 //   user: { name, goal, calorieGoal, macroGoals, eatenToday, todayMeals, currentKg, goalKg, mealTimes, now, ... },
-//   image?: "<base64>", mimeType?: "image/jpeg"            (a photo sent in the chat)
+//   images?: [{ data: "<base64>", mimeType: "image/jpeg" }]  (up to 3 photos sent in the chat; the old image/mimeType still works)
 // }
 // Answers:
 //   200 -> { reply, meals: [...], action, model }
@@ -238,13 +238,18 @@ router.post('/', async (req, res, next) => {
   try {
     // 1. Check what the app sent
     const { messages, user, mimeType = 'image/jpeg' } = req.body ?? {};
-    let { image } = req.body ?? {};
+    const { image } = req.body ?? {};
+    // Up to 3 photos in one message: images = [{ data, mimeType }] (the old single "image" still works)
+    const photos = (Array.isArray(req.body?.images) ? req.body.images : image ? [{ data: image, mimeType }] : [])
+      .slice(0, 3)
+      .map((photo) => ({ data: String(photo?.data ?? '').replace(/^data:[^;]+;base64,/, ''), mimeType: photo?.mimeType || 'image/jpeg' }))
+      .filter((photo) => photo.data);
     if (!Array.isArray(messages) || messages.length === 0) {
       throw new AIError(400, 'no_message', 'Send a message.');
     }
     const recent = messages.slice(-MAX_MESSAGES);
     const newMessage = recent[recent.length - 1];
-    if (newMessage?.role !== 'user' || (!text(newMessage.text, MAX_TEXT) && !image)) {
+    if (newMessage?.role !== 'user' || (!text(newMessage.text, MAX_TEXT) && photos.length === 0)) {
       throw new AIError(400, 'no_message', 'Send a message.');
     }
     if (String(newMessage.text ?? '').length > MAX_TEXT) {
@@ -254,12 +259,13 @@ router.post('/', async (req, res, next) => {
     const contents = toContents(recent);
     if (contents.length === 0 || contents[contents.length - 1].role !== 'user') contents.push({ role: 'user', parts: [{ text: '(photo)' }] });
 
-    // A photo in the chat goes with the new message
-    if (image) {
-      image = String(image).replace(/^data:[^;]+;base64,/, '');
-      if (image.length > MAX_PHOTO_CHARS) throw new AIError(400, 'photo_too_big', 'The photo is too big. Try a smaller one.');
-      if (!PHOTO_TYPES.includes(mimeType)) throw new AIError(400, 'bad_photo_type', 'Use a JPG, PNG, WEBP or HEIC photo.');
-      contents[contents.length - 1].parts.unshift({ inlineData: { mimeType, data: image } });
+    // Photos in the chat go with the new message
+    if (photos.reduce((sum, photo) => sum + photo.data.length, 0) > MAX_PHOTO_CHARS) {
+      throw new AIError(400, 'photo_too_big', 'The photos are too big. Try fewer or smaller ones.');
+    }
+    for (const photo of [...photos].reverse()) {
+      if (!PHOTO_TYPES.includes(photo.mimeType)) throw new AIError(400, 'bad_photo_type', 'Use a JPG, PNG, WEBP or HEIC photo.');
+      contents[contents.length - 1].parts.unshift({ inlineData: { mimeType: photo.mimeType, data: photo.data } });
     }
 
     // 2. Ask Gemini
@@ -289,7 +295,7 @@ router.post('/', async (req, res, next) => {
     });
     const previousUser = [...recent.slice(0, -1)].reverse().find((message) => message.role === 'user');
     result = handleCorrection(result, { newText: String(newMessage.text ?? ''), previousBot, todayMeals: cleanedUser.todayMeals });
-    result = dropQuestionCards(result, String(newMessage.text ?? ''), Boolean(image));
+    result = dropQuestionCards(result, String(newMessage.text ?? ''), photos.length > 0);
     result = fixMealTypes(result, { texts: [String(newMessage.text ?? ''), String(previousUser?.text ?? '')], user: cleanedUser });
     console.log(`[chat] ${model} · ${Date.now() - started} ms · ${result.meals.length} meal cards · action: ${result.action.type}`);
     res.json({ ...result, model });
