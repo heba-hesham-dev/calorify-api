@@ -42,6 +42,18 @@ Per piece or spoon:
 - 1 baladi loaf (90 g): 250 / 9 / 52 / 1; 1 toast slice (28 g): 75 / 2.5 / 14 / 1
 - 1 cup black coffee or tea, no sugar: 2 / 0 / 0 / 0
 
+Containers (check this for EVERY food and drink, with or without a photo, even when the user didn't write a size):
+- First decide how much the container holds: from the photo (compare it with the plate, hand, spoon, fork or table),
+  from what the user wrote ("a glass", "a small bowl", "250 ml"), or the normal size if neither says.
+  Glass: small 200 ml, normal 250 ml, tall 350 ml. Mug 300 ml. Cup (measuring) 240 ml. Can 330 ml. Small bottle 500 ml.
+  Bowl: small 250 g, medium 400 g, large 600 g. Plates: see above. Spoons and ladles: see above.
+- Then make sure everything you counted FITS in it: the grams or ml of all the items together can't be more than the
+  container holds (drinks, smoothies, juice, soup and yogurt: 1 ml = about 1 g).
+  Don't use a "typical recipe" that is bigger than the container. Example: a strawberry banana smoothie in a 250 ml glass
+  = about 120 ml milk + 80 g banana + 50 g strawberries (about 170 kcal), NOT 1 cup milk + 1 banana + 1 cup strawberries
+  (that's over 450 ml and would need two glasses).
+- Check your numbers again before answering: if the items don't fit, make every item smaller until they do.
+
 Weights:
 - Cooked or wet food (oatmeal, rice, pasta, soup, stews) is weighed cooked. Never treat a cooked weight as dry oats, dry rice or dry pasta.
 - When the user gives the weight of the whole plate or bowl ("1 bowl, 300 g"), the grams of all its items must add up to that weight.
@@ -76,6 +88,8 @@ Rules:
   "Assumed no added sugar. If you added sugar, write it in the description." (Stevia adds almost no calories.)
 - Use short English names in Title Case ("Grilled Chicken Breast"). Keep one line per food.
 - "title" is a short name for the whole meal ("Koshari with Salad").
+- "portionGrams" is how much food and drink the plates, bowls and glasses in the photo hold in total (grams; 1 ml = 1 g),
+  from the container check above. The items' grams must add up to about this, not more.
 - "confidence" is 0-100: how sure you are about what the food is and its amounts.
 - "note" is one short sentence about your main guess (like "Assumed 1 tbsp of oil"), or empty.
 - If the photo is not food or drink, set "isFood" to false and "items" to [].
@@ -105,10 +119,11 @@ export const scanSchema = {
     title: { type: 'string' },
     confidence: { type: 'number', minimum: 0, maximum: 100 },
     exact: { type: 'boolean' },
+    portionGrams: { type: 'number' },
     items: { type: 'array', items: itemSchema },
     note: { type: 'string' },
   },
-  required: ['isFood', 'title', 'confidence', 'exact', 'items'],
+  required: ['isFood', 'title', 'confidence', 'exact', 'portionGrams', 'items'],
 };
 
 // ---------- AI Chat ----------
@@ -235,7 +250,8 @@ Logging a meal (adding it to their day in the app):
 - In every other answer, action.type is "none" (and action.mealId is ""). "add_to_meal" and "update_meal" need the id of a meal in today's meals.
 - You can't change settings, goals or reminders. Tell them where in the app (Profile) they can do it.
 
-Photos: if the user sends a photo, find the food in it and estimate it with the same rules.
+Photos: if the user sends a photo, find the food in it and estimate it with the same rules, including the container check
+(how big the glass, bowl or plate is, and that everything you counted fits in it).
 Whole numbers only.
 ${HOUSEHOLD_MEASURES}`;
 }
@@ -296,7 +312,9 @@ Work out the calories and macros of exactly what they described. One serving = e
 Rules:
 - Break it into ingredients in "items" (short English names in Title Case), each with its amount and numbers.
   Count cooking oil, butter, sugar and sauces only if they wrote them or the dish always has them (like fried taameya).
-- "amount" says the amount in clear units, like "2 eggs", "1 baladi loaf", "100 g", "1 tbsp".
+- "amount" says the amount in clear units, like "2 eggs", "1 baladi loaf", "100 g", "1 tbsp". "grams" is that amount in grams (1 ml = 1 g).
+- "portionGrams": the size of the whole serving if they wrote it or a container ("1 bowl 300 g", "a 250 ml glass", "a small bowl"),
+  otherwise 0. The items' grams must add up to it (see the container check below).
 - "exact" = true (one number: caloriesMin = caloriesMax = calories) when every amount is clear: they wrote amounts
   (grams, spoons, cups, loaves, pieces, "a small plate"), or the food is counted or comes in a clear portion (eggs, a fruit, a can).
 - A mixed dish with a sauce or hidden fat (creamy or red-sauce pasta, stews, mahshi, fattah, casseroles, curries) is exact
@@ -326,6 +344,7 @@ export const customFoodSchema = {
         properties: {
           name: { type: 'string' },
           amount: { type: 'string' },
+          grams: { type: 'number' },
           calories: { type: 'number' },
           caloriesMin: { type: 'number' },
           caloriesMax: { type: 'number' },
@@ -333,10 +352,11 @@ export const customFoodSchema = {
           carbs: { type: 'number' },
           fats: { type: 'number' },
         },
-        required: ['name', 'amount', 'calories', 'caloriesMin', 'caloriesMax', 'protein', 'carbs', 'fats'],
+        required: ['name', 'amount', 'grams', 'calories', 'caloriesMin', 'caloriesMax', 'protein', 'carbs', 'fats'],
       },
     },
+    portionGrams: { type: 'number' },
     missing: { type: 'array', items: { type: 'string' } },
   },
-  required: ['isFood', 'name', 'category', 'exact', 'items', 'missing'],
+  required: ['isFood', 'name', 'category', 'exact', 'items', 'portionGrams', 'missing'],
 };

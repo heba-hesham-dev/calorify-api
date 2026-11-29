@@ -40,7 +40,7 @@ router.post('/', async (req, res, next) => {
     });
 
     // 3. Check the answer and send it
-    const result = validateCustomFood(data, name);
+    const result = validateCustomFood(data, name, description);
     if (!result.isFood) throw new AIError(422, 'not_food', "That doesn't look like a food. Describe what's in it, like \"2 eggs, 1 toast slice\".");
     console.log(`[custom-food] ${model} · ${Date.now() - started} ms · ${result.items.length} items · ${result.calories} kcal`);
     res.json({ ...result, serving: description, model });

@@ -40,6 +40,36 @@ export function cleanItem(item, exact = false) {
   };
 }
 
+// The container check, made sure by the code: if the AI's items weigh more than the plate, bowl or glass holds
+// (what the user wrote, or the AI's own portionGrams), every item is made smaller by the same amount so they fit.
+// Example: a 250 ml smoothie the AI counted as 450 g of milk, banana and strawberries -> all scaled by 250/450.
+export function fitToPortion(items, limitGrams) {
+  const limit = toNumber(limitGrams) ?? 0;
+  const total = items.reduce((sum, item) => sum + (item.grams || 0), 0);
+  if (!limit || !total || total <= limit * 1.15) return items;
+  const factor = limit / total;
+  const scale = (value) => Math.round(value * factor);
+  return items.map((item) => ({
+    ...item,
+    grams: scale(item.grams),
+    calories: scale(item.calories),
+    caloriesMin: scale(item.caloriesMin),
+    caloriesMax: scale(item.caloriesMax),
+    protein: scale(item.protein),
+    carbs: scale(item.carbs),
+    fats: scale(item.fats),
+  }));
+}
+
+// "a 250 ml glass", "1 bowl 300g", "طبق 350 جرام", "كوباية 250 مللي" -> 250 / 300 / 350 (only when it's about a container)
+const CONTAINER = /\b(glass|cup|mug|bowl|plate|bottle|can|jar|portion|serving)\b|كوباي|كوب|كاس|طبق|بول|زبديه|زبدية|علبه|علبة|ازازه|ازازة/i;
+export function statedPortion(text) {
+  const clean = String(text ?? '');
+  if (!CONTAINER.test(clean)) return 0;
+  const amounts = [...clean.matchAll(/(\d+(?:\.\d+)?)\s*(g|gm|gram|grams|ml|مل|مللي|ملي|جرام|جم|غرام)(?![a-z])/gi)];
+  return amounts.length === 1 ? Number(amounts[0][1]) : 0; // one size for the whole thing (several = one per item)
+}
+
 export const EXACT_TIP = 'For exact calories, add the amount of each item (grams, spoons or pieces) in the description.';
 
 // Adds up all the food lines
@@ -59,16 +89,18 @@ function totalOf(items) {
 
 // The whole Scan answer.
 // Not exact (no amounts from the user) -> each food has a range, and we add a tip to add grams.
-export function validateScan(data) {
+export function validateScan(data, description = '') {
   if (!data || typeof data !== 'object') throw badAnswer();
   if (data.isFood === false) return { isFood: false, title: '', confidence: 0, exact: false, items: [], total: totalOf([]), note: '', tip: '' };
 
   const exact = data.exact === true;
-  const items = (Array.isArray(data.items) ? data.items : [])
+  const cleaned = (Array.isArray(data.items) ? data.items : [])
     .map((item) => cleanItem(item, exact))
     .filter(Boolean)
     .slice(0, 15);
-  if (items.length === 0) throw badAnswer();
+  if (cleaned.length === 0) throw badAnswer();
+  // What the user wrote wins over the AI's own estimate of the container
+  const items = fitToPortion(cleaned, statedPortion(description) || data.portionGrams);
 
   const confidence = Math.min(100, toNumber(data.confidence) ?? 70);
   const title = String(data.title ?? '').trim().slice(0, 80) || items.map((item) => item.name).join(', ');
@@ -138,7 +170,7 @@ export function validateChat(data, todayMealIds = []) {
 
 
 // The custom food answer: the totals for one serving (= the whole description), its parts, and its category
-export function validateCustomFood(data, userName) {
+export function validateCustomFood(data, userName, description = '') {
   if (!data || typeof data !== 'object') throw badAnswer();
   if (data.isFood === false) return { isFood: false };
 
@@ -151,6 +183,8 @@ export function validateCustomFood(data, userName) {
     .filter(Boolean)
     .slice(0, 20);
   if (items.length === 0) throw badAnswer();
+  const fitted = fitToPortion(items, statedPortion(description) || data.portionGrams);
+  items.splice(0, items.length, ...fitted);
 
   const total = totalOf(items);
   const missing = exact ? [] : (Array.isArray(data.missing) ? data.missing : []).map((item) => String(item).trim().slice(0, 30)).filter(Boolean).slice(0, 5);

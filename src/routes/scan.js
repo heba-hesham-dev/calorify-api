@@ -56,7 +56,7 @@ router.post('/', async (req, res, next) => {
     });
 
     // 3. Check the answer
-    const result = validateScan(data);
+    const result = validateScan(data, description);
     console.log(`[scan] ${model} · ${Date.now() - started} ms · ${result.items.length} items`);
     if (!result.isFood) {
       throw new AIError(422, 'not_food', "This photo doesn't look like food. Try another photo.");
