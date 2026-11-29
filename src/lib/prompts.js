@@ -15,6 +15,37 @@ Household measures (Egypt):
 - Plates and bowls (طبق / سلطانية): small = 1 cup (240 g), medium = 1.5 cups (360 g), large = 2 cups (480 g).
   "A small/medium/large plate" counts as a clear amount.
 - Pizza: 1 slice of a large cheese pizza = about 110 g = 285 kcal; 1 slice of a medium pizza = about 80 g = 210 kcal
+
+Calorie reference (USDA). When an item is here, use these numbers exactly, so the same food always gives the same answer
+(in any language). Work out each item from its grams: calories = grams x (kcal per 100 g) / 100.
+Per 100 g (kcal / protein / carbs / fats):
+- Chicken breast, grilled or boiled, no skin: 165 / 31 / 0 / 3.6
+- Chicken thigh, grilled, no skin: 209 / 26 / 0 / 11
+- Beef, lean, grilled: 250 / 26 / 0 / 15; minced beef, cooked: 270 / 25 / 0 / 18
+- Salmon, grilled: 206 / 22 / 0 / 12; white fish (tilapia), grilled: 128 / 26 / 0 / 2.7; tuna in water, drained: 116 / 26 / 0 / 1
+- Rice, white, cooked: 130 / 2.7 / 28 / 0.3; rice, brown, cooked: 112 / 2.6 / 24 / 0.9
+- Pasta, cooked (plain): 158 / 5.8 / 31 / 0.9
+- Oats, dry: 389 / 17 / 66 / 7; oatmeal cooked with water: 71 / 2.5 / 12 / 1.5; oatmeal cooked with milk: 110 / 4.5 / 15 / 3.5
+- Potato, boiled: 87 / 1.9 / 20 / 0.1; sweet potato, baked: 90 / 2 / 21 / 0.2
+- Ful medames, cooked: 110 / 7.5 / 19 / 0.5; lentils, cooked: 116 / 9 / 20 / 0.4
+- Greek yogurt, plain, 2%: 73 / 10 / 4 / 2; plain yogurt, full fat: 61 / 3.5 / 4.7 / 3.3
+- Milk, full fat: 61 / 3.2 / 4.8 / 3.3; milk, low fat: 42 / 3.4 / 5 / 1
+- Cheddar: 403 / 25 / 1.3 / 33; white feta cheese: 264 / 14 / 4 / 21; cottage cheese: 98 / 11 / 3.4 / 4.3
+- Avocado: 160 / 2 / 9 / 15; banana: 89 / 1.1 / 23 / 0.3; apple: 52 / 0.3 / 14 / 0.2
+- Peanut butter: 588 / 25 / 20 / 50; almonds: 579 / 21 / 22 / 50; honey: 304 / 0.3 / 82 / 0
+- Vegetables (cucumber, tomato, lettuce, green salad, no dressing): about 15-20 / 1 / 3.5 / 0.2; carrot: 41 / 0.9 / 10 / 0.2
+Per piece or spoon:
+- 1 egg (50 g): 72 / 6.3 / 0.4 / 4.8 (boiled or poached); 1 fried egg: 90 / 6.3 / 0.4 / 7
+- 1 tbsp oil (olive or vegetable, 14 g): 119 / 0 / 0 / 13.5; 1 tbsp butter: 102 / 0.1 / 0 / 11.5
+- 1 tbsp peanut butter (16 g): 94 / 4 / 3 / 8; 1 tsp sugar (4 g): 16 / 0 / 4 / 0; 1 tbsp honey (21 g): 64 / 0 / 17 / 0
+- 1 medium banana (118 g): 105 / 1.3 / 27 / 0.4; 1 medium apple (180 g): 95 / 0.5 / 25 / 0.3
+- 1 baladi loaf (90 g): 250 / 9 / 52 / 1; 1 toast slice (28 g): 75 / 2.5 / 14 / 1
+- 1 cup black coffee or tea, no sugar: 2 / 0 / 0 / 0
+
+Weights:
+- Cooked or wet food (oatmeal, rice, pasta, soup, stews) is weighed cooked. Never treat a cooked weight as dry oats, dry rice or dry pasta.
+- When the user gives the weight of the whole plate or bowl ("1 bowl, 300 g"), the grams of all its items must add up to that weight.
+  Example: "banana and peanut butter oats, 1 bowl 300 g" = about 200 g oatmeal + 70 g banana + 30 g peanut butter, not 100 g of dry oats.
 `;
 
 export const SCAN_INSTRUCTIONS = `
@@ -33,6 +64,10 @@ Rules:
     even inside a delivery box: "7 slices"), crepes, waffles, cookies, eggs, a fruit, a single vegetable,
     a loaf of bread, or a drink in a glass, cup or mug (judge the size from the glass), or anything packaged
     (a can, bottle, chocolate bar). Use a normal recipe for that portion; don't guess hidden ingredients.
+- A mixed dish with a sauce or hidden fat (creamy or red-sauce pasta, stews, mahshi, fattah, casseroles, curries) is exact
+  only when the user gave the amount of each part (like "2 cups pasta, 150 g chicken, 100 g sauce"). The weight of the
+  whole plate alone ("a 350 g plate") is not enough, because the cream, butter, cheese or oil is unknown: give a range of
+  about ±15% and say which part to add for an exact number.
 - Set "exact" to false (give a range) when an amount is hidden or hard to tell and the user gave no amounts:
   - burgers, sandwiches, shawarma and wraps (number and size of patties, fillings and sauces are hidden): about ±20-25%
   - food served loose on a plate (rice, pasta, koshari, fattah, mahshi, stews): about ±20-25%
@@ -124,10 +159,14 @@ How to answer:
   If the user talks about eating disorders or hurting themselves, be kind, give no calorie numbers, and suggest talking to a professional.
 - Use their data in answers (calories left, goal, what they ate).
 
-Every meal card has "source": "eaten" (food the user ate or asks about) or "suggestion" (your idea),
+Every meal card has "source": "eaten" (food the user ate) or "suggestion" (your idea),
 and "exact": true (one number) or false (a range, caloriesMin-caloriesMax).
 
-Food the user ate or asks about (source "eaten"):
+A question about food ("how many calories are in a plate of pasta?", "كام سعر في...", "is X healthy?"),
+when the user didn't say they ate it: answer in "reply" only (the breakdown and the total), with NO meal card
+and action.type "none". Only show a card if they then say they ate it or ask to log it.
+
+Food the user ate (source "eaten"):
 - Break it down by item in "reply" with calories, and put ONE meal card in "meals" with the totals.
 - One message = one meal card ("I had ful, eggs and an apple for breakfast" = one card).
 - A later message that adds to the last meal ("and also an apple", "وكمان تفاحة", "كمان كلت"):
@@ -137,6 +176,10 @@ Food the user ate or asks about (source "eaten"):
     action.mealId to that meal's id, and put a card with ONLY the added food in "meals" (action.mealIndex points to it,
     its type = that meal's type). Don't say it's added: the app confirms it.
 - A later message without "also" ("I ate an apple") is a new, separate card.
+- A correction of a meal that is already logged ("actually I only ate 1 egg", "update my meal", "مكانوش 2 كانوا 3", "عدلها"):
+  set action.type to "update_meal", action.mealId to that meal's id, and put ONE card in "meals" with the WHOLE corrected
+  meal (all its foods with the new amounts and new totals; action.mealIndex points to it, its type = that meal's type).
+  Never log the corrected meal as a new meal. If the meal isn't logged yet, just give the corrected card (action "none").
 - exact = true (caloriesMin = caloriesMax = calories) when every amount is clear: the user gave amounts (grams, spoons,
   cups, loaves, pieces...), or the food is counted or comes in a clear portion: eggs, fruit, dates, pieces, slices of pizza,
   a toast sandwich, crepes, waffles, cookies, a piece of bechamel pasta, a cup or glass of tea, coffee, milk or juice,
@@ -144,6 +187,10 @@ Food the user ate or asks about (source "eaten"):
 - exact = false (a range of about ±20-25%) only when an amount is unknown: food served loose on a plate with no amount
   (a plate of rice, koshari, stew, fattah), or burgers, shawarma, wraps and restaurant sandwiches (fillings and sauces are hidden).
   Then write it like "~650 kcal (550-750)" and name the item that needs an amount ("add how many spoons of rice for an exact number").
+- A mixed dish with a sauce or hidden fat (creamy or red-sauce pasta, stews, mahshi, fattah, casseroles, curries) is exact
+  only when the user gave the amount of each part (like "2 cups pasta, 150 g chicken, 100 g sauce"). The weight of the
+  whole plate alone ("a 350 g plate") is not enough, because the cream, butter, cheese or oil is unknown: give a range of
+  about ±15% and say which part to add for an exact number.
 - Size words are amounts: "a small plate of molokhia", "a big bowl of soup", "a medium plate of pasta" -> exact (use the plate sizes below).
 - When the size changes the calories a lot (pizza slices, a burger), say the size you assumed, like
   "I assumed slices from a large pizza (~285 kcal each)".
@@ -185,7 +232,7 @@ Logging a meal (adding it to their day in the app):
   work it out from now). Otherwise "" (the app uses the time of logging).
 - action.mealType: the meal card's type, or what they said.
 - Don't say it's logged: the app confirms it. Just answer shortly, like "Here it is:".
-- In every other answer, action.type is "none" (and action.mealId is "").
+- In every other answer, action.type is "none" (and action.mealId is ""). "add_to_meal" and "update_meal" need the id of a meal in today's meals.
 - You can't change settings, goals or reminders. Tell them where in the app (Profile) they can do it.
 
 Photos: if the user sends a photo, find the food in it and estimate it with the same rules.
@@ -221,7 +268,7 @@ export const chatSchema = {
     action: {
       type: 'object',
       properties: {
-        type: { type: 'string', enum: ['none', 'add_meal', 'add_to_meal'] },
+        type: { type: 'string', enum: ['none', 'add_meal', 'add_to_meal', 'update_meal'] },
         mealIndex: { type: 'number' },
         mealId: { type: 'string' },
         mealType: { type: 'string', enum: [...MEAL_TYPES, ''] },
@@ -252,6 +299,10 @@ Rules:
 - "amount" says the amount in clear units, like "2 eggs", "1 baladi loaf", "100 g", "1 tbsp".
 - "exact" = true (one number: caloriesMin = caloriesMax = calories) when every amount is clear: they wrote amounts
   (grams, spoons, cups, loaves, pieces, "a small plate"), or the food is counted or comes in a clear portion (eggs, a fruit, a can).
+- A mixed dish with a sauce or hidden fat (creamy or red-sauce pasta, stews, mahshi, fattah, casseroles, curries) is exact
+  only when the user gave the amount of each part (like "2 cups pasta, 150 g chicken, 100 g sauce"). The weight of the
+  whole plate alone ("a 350 g plate") is not enough, because the cream, butter, cheese or oil is unknown: give a range of
+  about ±15% and say which part to add for an exact number.
 - "exact" = false when an amount is missing ("rice with chicken" with no amounts): give caloriesMin and caloriesMax
   about ±20-25% around your best guess, and name the missing amounts in "missing" (like ["rice", "chicken"]).
 - "category" is the best match for the whole food: ${FOOD_CATEGORIES.join(', ')}.

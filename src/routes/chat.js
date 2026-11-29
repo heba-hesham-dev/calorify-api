@@ -172,6 +172,68 @@ function handleAlso(result, { newText, previousBot, todayMeals, arabic }) {
   return result;
 }
 
+// ---------- Rules the code makes sure of (the AI sometimes forgets them) ----------
+
+// Meal words the user can say: "for breakfast", "فطرت", "اتغديت", "3asha"...
+const MEAL_WORDS = /\b(breakfast|lunch|dinner|supper|snack|brunch)\b|فطار|فطور|فطرت|غدا|غداء|اتغديت|عشا|عشاء|اتعشيت|سناك|تصبيره|تصبيرة|\b(fetar|fatar|ghada|gheda|3asha|snak)\b/i;
+
+// Which meal it is from the time, when the user didn't say: the closest usual meal time within 2.5 hours, otherwise a snack
+function mealTypeByTime(now, mealTimes) {
+  const clock = String(now).match(/(\d{1,2}):(\d{2})/);
+  if (!clock) return null;
+  const minutes = Number(clock[1]) * 60 + Number(clock[2]);
+  let best = 'snack';
+  let bestGap = 150;
+  for (const type of ['breakfast', 'lunch', 'dinner']) {
+    const [h, m] = String(mealTimes[type] ?? '').split(':').map(Number);
+    if (!Number.isFinite(h)) continue;
+    const gap = Math.abs(minutes - (h * 60 + (m || 0)));
+    if (gap <= bestGap) {
+      best = type;
+      bestGap = gap;
+    }
+  }
+  return best;
+}
+
+function fixMealTypes(result, { texts, user }) {
+  if (texts.some((t) => MEAL_WORDS.test(t))) return result; // the user named the meal: keep it
+  const byTime = mealTypeByTime(user.now, user.mealTimes);
+  if (!byTime) return result;
+  for (const card of result.meals) {
+    // Snack-like food the AI marked as a snack stays a snack; a main meal follows the time
+    if (card.source === 'eaten' && card.type !== 'snack') card.type = byTime;
+  }
+  if (result.action.type === 'add_meal' && result.meals[result.action.mealIndex]) {
+    result.action.mealType = result.meals[result.action.mealIndex].type;
+  }
+  return result;
+}
+
+// "How many calories are in...?" is a question, not a meal: no card, no Log button
+const QUESTION = /\b(how many|how much|calories (in|of)|is .+ healthy|what about)\b|\?|؟|كام سعر|كم سعر|فيها كام|فيه كام|عدد السعرات/i;
+const ATE = /\b(i ate|i had|i've had|i've eaten|i just ate|ate|had|eaten|log|add|save)\b|اكلت|أكلت|كلت|فطرت|اتغديت|اتعشيت|شربت|سجل|ضيف|احفظ|\b(kalt|akalt|sagel|sgl)\b/i;
+function dropQuestionCards(result, text, hasPhoto) {
+  if (hasPhoto || result.action.type !== 'none' || !QUESTION.test(text) || ATE.test(text)) return result;
+  result.meals = result.meals.filter((meal) => meal.source !== 'eaten');
+  return result;
+}
+
+// "Actually I only ate 1 egg" after the meal was logged: update that meal, never log it a second time
+const CORRECTION = /\b(actually|update|correct|change|fix|instead|i meant|sorry|wrong|mistake)\b|عدل|عدّل|غير|غيّر|صحح|غلط|قصدي|آسف|اسف|سوري|\b(3adel|ghayar|sorry)\b/i;
+function handleCorrection(result, { newText, previousBot, todayMeals }) {
+  if (!CORRECTION.test(newText) || result.action.type === 'add_to_meal' || result.action.type === 'update_meal') return result;
+  const card = result.action.type === 'add_meal' ? result.meals[result.action.mealIndex] : result.meals.find((m) => m.source === 'eaten');
+  const previous = previousBot?.meals?.find((meal) => meal);
+  if (!card || !previous) return result;
+  // The meal from the last answer that was logged today (same name and calories)
+  const logged = [...todayMeals].reverse().find((meal) => meal.name === previous.name && Math.abs(meal.calories - previous.calories) <= 5);
+  if (!logged) return result;
+  card.type = logged.type;
+  result.action = { type: 'update_meal', mealIndex: result.meals.indexOf(card), mealId: logged.id };
+  return result;
+}
+
 router.post('/', async (req, res, next) => {
   try {
     // 1. Check what the app sent
@@ -213,7 +275,7 @@ router.post('/', async (req, res, next) => {
       systemInstruction: chatInstructions(cleanedUser) + language,
       schema: chatSchema,
       contents,
-      temperature: 0.5, // a bit more natural than the scan
+      temperature: 0.3, // low, so the same food gets the same numbers
     });
 
     // 3. Check the answer and send it
@@ -225,6 +287,10 @@ router.post('/', async (req, res, next) => {
       todayMeals: cleanedUser.todayMeals,
       arabic: replyLanguage(String(newMessage.text ?? '')) === 'arabic',
     });
+    const previousUser = [...recent.slice(0, -1)].reverse().find((message) => message.role === 'user');
+    result = handleCorrection(result, { newText: String(newMessage.text ?? ''), previousBot, todayMeals: cleanedUser.todayMeals });
+    result = dropQuestionCards(result, String(newMessage.text ?? ''), Boolean(image));
+    result = fixMealTypes(result, { texts: [String(newMessage.text ?? ''), String(previousUser?.text ?? '')], user: cleanedUser });
     console.log(`[chat] ${model} · ${Date.now() - started} ms · ${result.meals.length} meal cards · action: ${result.action.type}`);
     res.json({ ...result, model });
   } catch (error) {
@@ -235,4 +301,4 @@ router.post('/', async (req, res, next) => {
 
 export default router;
 
-export { handleAlso }; // exported for quick tests
+export { handleAlso, handleCorrection, dropQuestionCards, fixMealTypes, mealTypeByTime }; // exported for quick tests

@@ -105,6 +105,7 @@ function cleanMealCard(card) {
 // The whole chat answer: { reply, meals, action }
 // action = { type: 'add_meal', mealIndex, mealType, time: "HH:MM" | null }
 //        | { type: 'add_to_meal', mealIndex, mealId }   (add the card's food to a meal already logged today)
+//        | { type: 'update_meal', mealIndex, mealId }   (the card replaces a meal already logged today: a correction)
 //        | { type: 'none' }
 // todayMealIds: the ids of today's meals the app sent (add_to_meal must point to one of them)
 export function validateChat(data, todayMealIds = []) {
@@ -124,8 +125,8 @@ export function validateChat(data, todayMealIds = []) {
   }
 
   const mealId = String(wanted.mealId ?? '').trim();
-  if (wanted.type === 'add_to_meal' && Number.isInteger(index) && meals[index] && todayMealIds.includes(mealId)) {
-    action = { type: 'add_to_meal', mealIndex: index, mealId };
+  if ((wanted.type === 'add_to_meal' || wanted.type === 'update_meal') && Number.isInteger(index) && meals[index] && todayMealIds.includes(mealId)) {
+    action = { type: wanted.type, mealIndex: index, mealId };
   }
 
   if (!reply && action.type !== 'none') reply = 'Here it is:';
